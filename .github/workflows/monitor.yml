@@ -1,0 +1,42 @@
+name: GreenCloud SoftBank Stock Monitor
+
+on:
+  schedule:
+    # 每 15 分钟检查一次（避开 01:00 UTC，由下面单独的日报定时接管，避免重复执行）
+    - cron: '*/15 0,2-23 * * *'
+    - cron: '15,30,45 1 * * *'
+    # 每天 01:00 UTC = 北京时间 09:00 固定运行一次并发送日报汇总
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      send_test_email:
+        description: '立即发送一封测试邮件，验证邮箱通道是否正常'
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check stock and notify
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          TARGET_URL: 'https://greencloudvps.com/billing/store/ssd-kvm-vps/kvmjp-1-softbank'
+          ITEM_NAME: 'GreenCloud SSDKVM-1 日本东京（软银）'
+          FORCE_HEARTBEAT: ${{ github.event.schedule == '0 1 * * *' && 'true' || 'false' }}
+          TEST_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test_email && 'true' || 'false' }}
+        run: python3 check_stock.py
