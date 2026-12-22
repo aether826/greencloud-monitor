@@ -36,7 +36,7 @@
 |---|---|---|
 | `SMTP_USER` | 是 | 发信邮箱地址（如 `you@gmail.com`） |
 | `SMTP_PASS` | 是 | Gmail 16 位应用专用密码（或 QQ/163 授权码） |
-| `NOTIFY_TO` | 是 | 收件邮箱（可以是任意邮箱，如 QQ / 163 / Outlook / Gmail） |
+| `NOTIFY_TO` | 是 | 收件邮箱（可以是任意邮箱，如 QQ / 163 / Outlook / Gmail；多个邮箱用逗号 `,` 分隔） |
 | `SMTP_HOST` | 否 | 默认 `smtp.gmail.com`（QQ 填 `smtp.qq.com`，163 填 `smtp.163.com`） |
 | `SMTP_PORT` | 否 | 默认 `465`（SSL） |
 

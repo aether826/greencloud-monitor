@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 import smtplib
 import sys
 import time
@@ -91,19 +92,26 @@ def check_stock(url: str, retries: int = 1, retry_delay: int = 5) -> tuple[str, 
     return status, detail
 
 
+def parse_recipients(raw: str) -> list[str]:
+    """Split NOTIFY_TO by commas, semicolons, or whitespace and deduplicate."""
+    parts = [p.strip() for p in re.split(r"[,，;；\s]+", raw) if p.strip()]
+    return list(dict.fromkeys(parts))
+
+
 def send_email(subject: str, body: str) -> None:
     smtp_user = os.environ.get("SMTP_USER", "").strip()
     smtp_pass = os.environ.get("SMTP_PASS", "").strip()
-    notify_to = os.environ.get("NOTIFY_TO", "").strip()
+    notify_to_raw = os.environ.get("NOTIFY_TO", "").strip()
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
     smtp_port = int(os.environ.get("SMTP_PORT", "465").strip() or "465")
 
+    recipients = parse_recipients(notify_to_raw)
     missing = [
         name
         for name, val in (
             ("SMTP_USER", smtp_user),
             ("SMTP_PASS", smtp_pass),
-            ("NOTIFY_TO", notify_to),
+            ("NOTIFY_TO", recipients),
         )
         if not val
     ]
@@ -113,19 +121,19 @@ def send_email(subject: str, body: str) -> None:
     msg = MIMEText(body, "plain", "utf-8")
     msg["Subject"] = Header(subject, "utf-8")
     msg["From"] = formataddr((str(Header("GreenCloud 补货监控", "utf-8")), smtp_user))
-    msg["To"] = notify_to
+    msg["To"] = ", ".join(recipients)
 
     if smtp_port == 465:
         with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=20) as server:
             server.login(smtp_user, smtp_pass)
-            server.sendmail(smtp_user, [notify_to], msg.as_string())
+            server.sendmail(smtp_user, recipients, msg.as_string())
     else:
         with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
             server.starttls()
             server.login(smtp_user, smtp_pass)
-            server.sendmail(smtp_user, [notify_to], msg.as_string())
+            server.sendmail(smtp_user, recipients, msg.as_string())
 
-    print(f"[MAIL] 已发送邮件至 {notify_to} | 主题: {subject}")
+    print(f"[MAIL] 已发送邮件至 {len(recipients)} 个邮箱 ({', '.join(recipients)}) | 主题: {subject}")
 
 
 def main() -> int:
