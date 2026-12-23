@@ -71,9 +71,11 @@ def fetch_once(url: str, timeout: int = 20) -> tuple[str, str]:
             "just a moment",
             "attention required",
             "checking your browser",
+            "one moment, please",
+            "being verified",
         )
     ):
-        return "ERROR", f"HTTP {http_status}，页面可能触发了 Cloudflare / 人机验证（长度 {len(html)}）"
+        return "CHALLENGE", f"HTTP {http_status}，页面触发了反爬/人机验证（长度 {len(html)}）"
 
     if "out of stock" in html_lower or "currently out of stock" in html_lower:
         return "OUT_OF_STOCK", f"HTTP {http_status}，页面明确显示 Out of Stock"
@@ -194,11 +196,16 @@ def main() -> int:
             f"目标链接：{url}\n"
         )
     elif force_heartbeat or in_heartbeat_window:
+        status_label = (
+            "缺货（Out of Stock）"
+            if status == "OUT_OF_STOCK"
+            else "被反爬/人机验证页暂时拦截（本轮未判定库存，将在后续轮次继续监测）"
+        )
         subject = f"【日报】{item_name} 监控正常运行中"
         body = (
             f"每日运行状态汇总：监控脚本正常工作中。\n\n"
             f"检测时间：{now_bjt}\n"
-            f"当前状态：缺货（Out of Stock）\n"
+            f"当前状态：{status_label}\n"
             f"判断依据：{detail}\n"
             f"目标链接：{url}\n"
         )
@@ -208,6 +215,8 @@ def main() -> int:
             print(f"[DRY_RUN] 将发送邮件 | 主题: {subject}\n{body}")
         else:
             send_email(subject, body)
+    elif status == "CHALLENGE":
+        print("[INFO] 本次命中反爬/人机验证页，已静默跳过（不发异常报警邮件刷屏）。")
     else:
         print("[INFO] 当前仍缺货且非日报时间，本次不发送邮件。")
 
