@@ -65,9 +65,15 @@ def fetch_once(url: str, timeout: int = 20) -> tuple[str, str]:
 
     if any(
         marker in html_lower
-        for marker in ("cf-chl", "challenge-platform", "just a moment...")
+        for marker in (
+            "cf-chl",
+            "challenge-platform",
+            "just a moment",
+            "attention required",
+            "checking your browser",
+        )
     ):
-        return "ERROR", f"HTTP {http_status}，页面可能触发了 Cloudflare 验证"
+        return "ERROR", f"HTTP {http_status}，页面可能触发了 Cloudflare / 人机验证（长度 {len(html)}）"
 
     if "out of stock" in html_lower or "currently out of stock" in html_lower:
         return "OUT_OF_STOCK", f"HTTP {http_status}，页面明确显示 Out of Stock"
@@ -78,7 +84,15 @@ def fetch_once(url: str, timeout: int = 20) -> tuple[str, str]:
     ):
         return "IN_STOCK", f"HTTP {http_status}，页面已出现产品配置/计费周期表单"
 
-    return "ERROR", f"HTTP {http_status}，未匹配到已知缺货或有货特征（长度 {len(html)}）"
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.S | re.I)
+    title = re.sub(r"\s+", " ", title_match.group(1)).strip() if title_match else "(无标题)"
+    text_only = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
+    text_only = re.sub(r"<[^>]+>", " ", text_only)
+    snippet = re.sub(r"\s+", " ", text_only).strip()[:200]
+    return (
+        "ERROR",
+        f"HTTP {http_status}，未匹配到已知缺货或有货特征（长度 {len(html)}，标题: {title}，摘要: {snippet}）",
+    )
 
 
 def check_stock(url: str, retries: int = 1, retry_delay: int = 5) -> tuple[str, str]:
@@ -133,7 +147,7 @@ def send_email(subject: str, body: str) -> None:
             server.login(smtp_user, smtp_pass)
             server.sendmail(smtp_user, recipients, msg.as_string())
 
-    print(f"[MAIL] 已发送邮件至 {len(recipients)} 个邮箱 ({', '.join(recipients)}) | 主题: {subject}")
+    print(f"[MAIL] 已发送邮件至 {len(recipients)} 个邮箱 | 主题: {subject}")
 
 
 def main() -> int:
