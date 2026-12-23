@@ -13,7 +13,7 @@ on:
         description: '立即发送一封测试邮件，验证邮箱通道是否正常'
         required: false
         type: boolean
-        default: true
+        default: false
 
 jobs:
   check:
@@ -38,5 +38,6 @@ jobs:
           TARGET_URL: 'https://greencloudvps.com/billing/store/ssd-kvm-vps/kvmjp-1-softbank'
           ITEM_NAME: 'GreenCloud SSDKVM-1 日本东京（软银）'
           FORCE_HEARTBEAT: ${{ github.event.schedule == '0 1 * * *' && 'true' || 'false' }}
+          AUTO_HEARTBEAT: 'true'
           TEST_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test_email && 'true' || 'false' }}
         run: python3 check_stock.py

@@ -154,10 +154,13 @@ def main() -> int:
     url = os.environ.get("TARGET_URL", DEFAULT_TARGET_URL).strip() or DEFAULT_TARGET_URL
     item_name = os.environ.get("ITEM_NAME", DEFAULT_ITEM_NAME).strip() or DEFAULT_ITEM_NAME
     force_heartbeat = os.environ.get("FORCE_HEARTBEAT", "").strip().lower() == "true"
+    auto_heartbeat = os.environ.get("AUTO_HEARTBEAT", "").strip().lower() == "true"
     test_email = os.environ.get("TEST_EMAIL", "").strip().lower() == "true"
     dry_run = os.environ.get("DRY_RUN", "").strip().lower() == "true"
 
-    now_bjt = dt.datetime.now(BJT).strftime("%Y-%m-%d %H:%M:%S GMT+8")
+    now_dt = dt.datetime.now(BJT)
+    now_bjt = now_dt.strftime("%Y-%m-%d %H:%M:%S GMT+8")
+    in_heartbeat_window = auto_heartbeat and now_dt.hour == 9 and now_dt.minute < 15
     status, detail = check_stock(url, retries=1, retry_delay=5)
     print(f"[{now_bjt}] {item_name} -> {status} ({detail})")
 
@@ -190,7 +193,7 @@ def main() -> int:
             f"失败原因：{detail}\n"
             f"目标链接：{url}\n"
         )
-    elif force_heartbeat:
+    elif force_heartbeat or in_heartbeat_window:
         subject = f"【日报】{item_name} 监控正常运行中"
         body = (
             f"每日运行状态汇总：监控脚本正常工作中。\n\n"
